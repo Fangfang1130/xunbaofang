@@ -68,49 +68,25 @@ var chatBox = document.getElementById('chatBox');
 var userInput = document.getElementById('userInput');
 var loading = document.getElementById('loading');
 
-function addBotMsg(text) {
-  chatBox.innerHTML += '<div class="msg bot">' + text + '</div>';
-  chatBox.scrollTop = chatBox.scrollHeight;
-}
-
-function addUserMsg(text) {
-  chatBox.innerHTML += '<div class="msg user">' + text + '</div>';
-  chatBox.scrollTop = chatBox.scrollHeight;
-}
-
-function addErrorMsg(text) {
-  chatBox.innerHTML += '<div class="msg error">' + text + '</div>';
-  chatBox.scrollTop = chatBox.scrollHeight;
-}
+function addBotMsg(text) { chatBox.innerHTML += '<div class="msg bot">' + text + '</div>'; chatBox.scrollTop = chatBox.scrollHeight; }
+function addUserMsg(text) { chatBox.innerHTML += '<div class="msg user">' + text + '</div>'; chatBox.scrollTop = chatBox.scrollHeight; }
+function addErrorMsg(text) { chatBox.innerHTML += '<div class="msg error">' + text + '</div>'; chatBox.scrollTop = chatBox.scrollHeight; }
 
 function showOptions(opts, qid) {
   var html = '<div class="options">';
-  for (var i = 0; i < opts.length; i++) {
-    html += '<button class="opt-btn" onclick="selectOption(\'' + qid + '\',' + i + ',\'' + opts[i].replace(/'/g,"\\'") + '\')">' + opts[i] + '</button>';
-  }
-  html += '</div>';
-  addBotMsg(html);
+  for (var i = 0; i < opts.length; i++) html += '<button class="opt-btn" onclick="selectOption(\'' + qid + '\',' + i + ',\'' + opts[i].replace(/'/g,"\\'") + '\')">' + opts[i] + '</button>';
+  html += '</div>'; addBotMsg(html);
 }
 
 function selectOption(qid, value, label) {
-  answers[qid] = value;
-  addUserMsg(label);
-  var btns = document.querySelectorAll('.opt-btn');
-  for (var i = 0; i < btns.length; i++) { btns[i].disabled = true; }
-  currentQ++;
-  askNextQuestion();
+  answers[qid] = value; addUserMsg(label);
+  var btns = document.querySelectorAll('.opt-btn'); for (var i = 0; i < btns.length; i++) btns[i].disabled = true;
+  currentQ++; askNextQuestion();
 }
 
 function askNextQuestion() {
-  if (currentQ < questions.length) {
-    var q = questions[currentQ];
-    var progress = '<span class="progress">第' + (currentQ+1) + '/' + questions.length + '问</span>';
-    addBotMsg(progress + '<br>' + q.text);
-    showOptions(q.options, q.id);
-  } else {
-    addBotMsg('全部问完了！正在帮你生成完整分析报告...');
-    doAnalyze();
-  }
+  if (currentQ < questions.length) { var q = questions[currentQ]; var progress = '<span class="progress">第' + (currentQ+1) + '/' + questions.length + '问</span>'; addBotMsg(progress + '<br>' + q.text); showOptions(q.options, q.id); }
+  else { addBotMsg('全部问完了！正在帮你生成完整分析报告...'); doAnalyze(); }
 }
 
 function get15Questions() {
@@ -144,26 +120,14 @@ function answersToWx(answers) {
   if (answers.q07 === 0) wx['木'] += 2; else if (answers.q07 === 3) wx['木'] -= 1;
   if (answers.q08 === 0) wx['金'] += 3; else if (answers.q08 === 1) wx['金'] += 1; else if (answers.q08 === 2) wx['金'] -= 1;
   if (answers.q09 === 0) wx['金'] += 2; else if (answers.q09 === 3) wx['金'] -= 1;
-  if (answers.q10 === 0) { wx['火'] += 3; wx['水'] += 1; }
-  else if (answers.q10 === 1) { wx['火'] += 4; }
-  else if (answers.q10 === 2) { wx['火'] += 2; wx['土'] += 2; }
-  else if (answers.q10 === 3) { wx['土'] += 3; wx['火'] += 1; }
-  else if (answers.q10 === 4) { wx['木'] += 3; wx['火'] += 1; }
-  else if (answers.q10 === 5) { wx['金'] += 3; }
-  else if (answers.q10 === 6) { wx['土'] += 4; }
-  else if (answers.q10 === 7) { wx['金'] += 4; }
-  else if (answers.q10 === 8) { wx['水'] += 4; }
-  else if (answers.q10 === 9) { wx['木'] += 2; wx['金'] += 2; wx['火'] += 1; }
-  if (answers.q11 === 0) { wx['火'] += 2; wx['金'] += 1; }
-  else if (answers.q11 === 1) { wx['木'] += 1; wx['土'] += 1; }
-  else if (answers.q11 === 2) { wx['水'] += 2; wx['土'] -= 1; }
+  if (answers.q10 === 0) { wx['火'] += 3; wx['水'] += 1; } else if (answers.q10 === 1) { wx['火'] += 4; } else if (answers.q10 === 2) { wx['火'] += 2; wx['土'] += 2; } else if (answers.q10 === 3) { wx['土'] += 3; wx['火'] += 1; } else if (answers.q10 === 4) { wx['木'] += 3; wx['火'] += 1; } else if (answers.q10 === 5) { wx['金'] += 3; } else if (answers.q10 === 6) { wx['土'] += 4; } else if (answers.q10 === 7) { wx['金'] += 4; } else if (answers.q10 === 8) { wx['水'] += 4; } else if (answers.q10 === 9) { wx['木'] += 2; wx['金'] += 2; wx['火'] += 1; }
+  if (answers.q11 === 0) { wx['火'] += 2; wx['金'] += 1; } else if (answers.q11 === 1) { wx['木'] += 1; wx['土'] += 1; } else if (answers.q11 === 2) { wx['水'] += 2; wx['土'] -= 1; }
   if (answers.q12 === 0) wx['木'] += 4; else if (answers.q12 === 1) wx['木'] += 1; else if (answers.q12 === 2) wx['木'] -= 1; else if (answers.q12 === 3) wx['木'] -= 2;
   if (answers.q13 === 0) wx['土'] += 2; else if (answers.q13 === 3) wx['土'] -= 2;
   if (answers.q14 === 0) wx['火'] += 4; else if (answers.q14 === 1) wx['火'] += 2; else if (answers.q14 === 2) wx['火'] -= 1; else if (answers.q14 === 3) wx['火'] -= 3;
   for (var key in wx) { if (wx[key] < 0.5) wx[key] = 0.5; if (wx[key] > 9.5) wx[key] = 9.5; }
   return wx;
 }
-
 function getWxColor(el) {
   var colors = { '木': '#4ade80', '火': '#f87171', '土': '#fbbf24', '金': '#f0abfc', '水': '#60a5fa' };
   return colors[el] || '#94a3b8';
@@ -447,7 +411,6 @@ function showResult(data) {
   addBotMsg(html);
   lastResult = data;
 }
-
 async function sendMessage() {
   var text = userInput.value.trim();
   if (!text) return;
@@ -496,19 +459,171 @@ async function sendMessage() {
   }
 }
 
-async function doAnalyze() {
+// ==================== 纯前端分析引擎 ====================
+function doAnalyze() {
   loading.style.display = 'block';
   try {
     var wx = answersToWx(answers);
-    var resp = await fetch('/api/analyze', {
-      method: 'POST', headers: {'Content-Type':'application/json'},
-      body: JSON.stringify({ birthDate: userInfo.birthDate, birthShi: userInfo.birthShi, gender: userInfo.gender, houses: [{ name: userInfo.houseName }], wx: wx, answers: answers })
-    });
-    var data = await resp.json();
-    if (!data.success) { addErrorMsg('分析失败：' + (data.message || data.error || '未知错误')); loading.style.display = 'none'; return; }
+    var ymd = userInfo.birthDate.split('-');
+    var bazi = analyzeBazi(parseInt(ymd[0]), parseInt(ymd[1]), parseInt(ymd[2]), userInfo.birthShi, userInfo.gender);
+    var house = { name: userInfo.houseName, fireType: 'mild', noiseLevel: 0, road: 1000, subway: 1500, metroDist: 1500, shop: 0, water: 1500, parkDist: 800, parkScale: 4, park: 0, dir: '', plate: '其他', hist: null };
+    if (answers.q03 !== undefined) { if (answers.q03 === 0) house.water = 300; else if (answers.q03 === 1) house.water = 800; else if (answers.q03 === 3) house.water = 100; }
+    if (answers.q04 !== undefined) { if (answers.q04 === 0) { house.park = 2; house.parkDist = 300; } else if (answers.q04 === 3) { house.park = 3; house.parkDist = 100; } }
+    if (answers.q05 !== undefined) { if (answers.q05 === 0) house.shop = 4; else if (answers.q05 === 1) house.shop = 2; }
+    if (answers.q08 !== undefined) { if (answers.q08 === 0) { house.road = 50; house.noiseLevel = 2; } else if (answers.q08 === 1) { house.road = 200; house.noiseLevel = 1; } }
+    if (answers.q09 !== undefined) { if (answers.q09 === 0) { house.subway = 300; house.metroDist = 300; } }
+    if (answers.q10 !== undefined) { if (answers.q10 === 0) house.dir = '南'; else if (answers.q10 === 1) house.dir = '南'; }
+    if (answers.q14 !== undefined) { if (answers.q14 === 3) house.fireType = 'fierce'; }
+    var match = matchScore10(bazi, wx, house, '5');
+    var data = {
+      success: true,
+      bazi: bazi,
+      houses: [{ name: userInfo.houseName, wx: wx, matchScore: match.score, rawScore: match.raw, matchDetail: match.detail, xiList: match.xiList, jiList: match.jiList, fiveTag: match.score >= 8 ? '非常适配' : match.score >= 6 ? '基本适配' : match.score >= 4 ? '基本匹配' : '偏差较大', fiveTip: match.score >= 8 ? '长期自住首选。' : match.score >= 6 ? '居住体感较好。' : match.score >= 4 ? '体感可接受。' : '不建议长期自住。' }]
+    };
     state = 'result'; showResult(data);
-  } catch (e) { addErrorMsg('网络错误：' + e.message); }
+  } catch (e) { addErrorMsg('分析错误：' + e.message); }
   loading.style.display = 'none';
+}
+
+// ==================== 八字分析函数（纯前端版，来自 core.js） ====================
+var STEMS2 = ["甲","乙","丙","丁","戊","己","庚","辛","壬","癸"];
+var BRANCHES2 = ["子","丑","寅","卯","辰","巳","午","未","申","酉","戌","亥"];
+var SWX2 = ['木','木','火','火','土','土','金','金','水','水'];
+var BWX2 = ['水','土','木','木','土','火','火','土','金','金','土','水'];
+var WX_RELATION2 = {木:{生:'火',克:'土',被生:'水',被克:'金'},火:{生:'土',克:'金',被生:'木',被克:'水'},土:{生:'金',克:'水',被生:'火',被克:'木'},金:{生:'水',克:'木',被生:'土',被克:'火'},水:{生:'木',克:'火',被生:'金',被克:'土'}};
+var FLOOR_WX2 = {1:'水',6:'水',2:'火',7:'火',3:'木',8:'木',4:'金',9:'金',5:'土',0:'土'};
+var BODY_MAP2 = {木:{strong:['肝火偏旺，易急躁发怒','头部易胀痛，血压需关注'],weak:['决断力不足，容易反复纠结','视物模糊，眼睛易疲劳','头晕目眩，肝气郁结']},火:{strong:['心烦失眠，口舌生疮','面色偏红，易上火冒痘'],weak:['手脚冰冷，缺乏热情','表达欲低，不善交际','心脑血管供血不足，易头晕']},土:{strong:['思虑过重，脾胃积滞','性格固执，不易变通'],weak:['消化不良，肌肉松弛','缺乏主见，易受人影响']},金:{strong:['呼吸道敏感，皮肤干燥','过于理性，缺乏共情'],weak:['魄力不足，易悲伤忧虑','免疫力偏低，易感冒']},水:{strong:['肾气不足，水肿虚胖','恐惧感重，缺乏安全感'],weak:['腰膝酸软，记忆力减退','耳鸣，夜尿频繁']}};
+var EMOTION_MAP2 = {木:{strong:'急躁、易怒、竞争心强',weak:'犹豫不决、缺乏决断力'},火:{strong:'兴奋过度、失眠多梦',weak:'冷漠、缺乏激情'},土:{strong:'思虑过度、固执己见',weak:'缺乏主见、随波逐流'},金:{strong:'严肃刻板、缺乏温情',weak:'多愁善感、容易悲伤'},水:{strong:'恐惧不安、杞人忧天',weak:'缺乏安全感、记忆力差'}};
+var COLD_BODY2 = ['四肢寒凉，下肢常年冰冷','喜暖怕冷，冬季难熬'];
+var HOT_BODY2 = ['口干舌燥，咽喉不适','喜凉怕热，夏季难熬'];
+
+function jieqiDay(y, m) { if(m===1)return 6; if(m===2)return(y%4===0)?4:5; if(m===3)return 6; if(m===4)return 5; if(m===5)return 6; if(m===6)return 6; if(m===7)return 7; if(m===8)return 8; if(m===9)return 8; if(m===10)return 9; if(m===11)return 8; if(m===12)return 7; return 0; }
+
+function exactDays(y, m, d) {
+  function isLeap(year) { return (year%4===0&&year%100!==0)||(year%400===0); }
+  function daysInYear(year) { return isLeap(year)?366:365; }
+  var monthDays = [0,31,28,31,30,31,30,31,31,30,31,30,31];
+  var days = 0;
+  for (var i=1; i<y; i++) days += daysInYear(i);
+  for (var i=1; i<m; i++) { days += monthDays[i]; if (i===2 && isLeap(y)) days++; }
+  days += d-1;
+  return days;
+}
+
+function calcBazi(y, m, d, h) {
+  var ly = y; var lc = jieqiDay(y, 2);
+  if (m<2 || (m===2 && d<lc)) ly--;
+  var ys = (ly-4)%10, yb = (ly-4)%12;
+  var jieqiArr = [{m:2,d:lc,mi:0},{m:3,d:jieqiDay(y,3),mi:1},{m:4,d:jieqiDay(y,4),mi:2},{m:5,d:jieqiDay(y,5),mi:3},{m:6,d:jieqiDay(y,6),mi:4},{m:7,d:jieqiDay(y,7),mi:5},{m:8,d:jieqiDay(y,8),mi:6},{m:9,d:jieqiDay(y,9),mi:7},{m:10,d:jieqiDay(y,10),mi:8},{m:11,d:jieqiDay(y,11),mi:9},{m:12,d:jieqiDay(y,12),mi:10},{m:1,d:jieqiDay(y+1,1),mi:11}];
+  var mi = 11;
+  for (var i=0; i<jieqiArr.length; i++) { var jq = jieqiArr[i]; if (m>jq.m || (m===jq.m && d>=jq.d)) mi = jq.mi; else break; }
+  var ms = (ys*2+mi+2)%10, mb = (mi+2)%12;
+  var diff = exactDays(y,m,d) - exactDays(1900,1,1);
+  var ds = (diff%10+10)%10, db = ((diff%12+10)%12+12)%12;
+  var hb = Math.floor((h+1)/2)%12, hs = (ds*2+hb)%10;
+  return { year: STEMS2[ys]+BRANCHES2[yb], month: STEMS2[ms]+BRANCHES2[mb], day: STEMS2[ds]+BRANCHES2[db], hour: STEMS2[hs]+BRANCHES2[hb], stems: [STEMS2[ys],STEMS2[ms],STEMS2[ds],STEMS2[hs]], branches: [BRANCHES2[yb],BRANCHES2[mb],BRANCHES2[db],BRANCHES2[hb]], stemIdx: [ys,ms,ds,hs], branchIdx: [yb,mb,db,hb], dayStem: STEMS2[ds], monthBranch: BRANCHES2[mb] };
+}
+
+function getColdHeatLevel(cold, warm) {
+  if (cold >= 6 && warm <= 1) return { level: '极端寒湿', tiaoHouWeight: 0.50, fuYiWeight: 0.25 };
+  if (cold >= 4 && warm <= 1) return { level: '中度寒湿', tiaoHouWeight: 0.38, fuYiWeight: 0.32 };
+  if (cold >= 2 && warm <= 1) return { level: '轻度偏寒', tiaoHouWeight: 0.25, fuYiWeight: 0.40 };
+  if (warm >= 6 && cold <= 1) return { level: '极端燥热', tiaoHouWeight: 0.50, fuYiWeight: 0.25 };
+  if (warm >= 4 && cold <= 1) return { level: '中度燥热', tiaoHouWeight: 0.38, fuYiWeight: 0.32 };
+  if (warm >= 2 && cold <= 1) return { level: '轻度偏热', tiaoHouWeight: 0.25, fuYiWeight: 0.40 };
+  return { level: '四季平和', tiaoHouWeight: 0, fuYiWeight: 0.55 };
+}
+
+function parseXiJi(str) { if (!str) return []; var r = []; str.split('、').forEach(function(e) { var el = e.trim().charAt(0); if ('木火土金水'.indexOf(el) >= 0) r.push(el); }); return r; }
+
+function analyzeBazi(y, m, d, h, gender) {
+  var bz = calcBazi(y,m,d,h); var stems = bz.stems, branches = bz.branches;
+  var stemIdx = bz.stemIdx, branchIdx = bz.branchIdx; var monthZhi = branches[1];
+  var dayWx = SWX2[stemIdx[2]], monthWx = BWX2[branchIdx[1]];
+  var five = {木:0,火:0,土:0,金:0,水:0};
+  stems.forEach(function(s,i){ var w=SWX2[stemIdx[i]]; if(w)five[w]++; });
+  branches.forEach(function(z,i){ var w=BWX2[branchIdx[i]]; if(w)five[w]++; });
+  var cold=0, warm=0;
+  if(monthZhi==='丑')cold+=3; else if(monthZhi==='子')cold+=3; else if(monthZhi==='亥')cold+=2; else if(monthZhi==='午')warm+=3; else if(monthZhi==='巳')warm+=2; else if(monthZhi==='未')warm+=2; else if(['寅','卯','辰'].indexOf(monthZhi)>=0)warm+=1; else if(['申','酉','戌'].indexOf(monthZhi)>=0)cold+=1;
+  stems.forEach(function(s){if(s==='壬'||s==='癸')cold+=1.5;if(s==='丙'||s==='丁')warm+=1.5;if(s==='庚'||s==='辛')cold+=0.8;if(s==='甲'||s==='乙')warm+=0.5;});
+  branches.forEach(function(z){if(z==='子'||z==='亥')cold+=1.2;if(z==='巳'||z==='午')warm+=1.2;if(z==='寅'||z==='卯')warm+=0.5;if(z==='申'||z==='酉')cold+=0.5;});
+  var coldHeat = getColdHeatLevel(cold, warm);
+  var strongEl=[], weakEl=[];
+  for(var el in five){if(five[el]>=3)strongEl.push(el);if(five[el]<=1)weakEl.push(el);}
+  var rel = WX_RELATION2[dayWx];
+  var dayLoseOrder = rel && (monthWx===rel['克']||monthWx===rel['被克']);
+  var maxWx='', maxVal=0;
+  for(var e in five){if(five[e]>maxVal){maxVal=five[e];maxWx=e;}}
+  var hasRoot = branches.some(function(z,i){return BWX2[branchIdx[i]]===dayWx;});
+  var hasSupport = stems.some(function(s,i){return i!==2&&SWX2[stemIdx[i]]===dayWx;});
+  var supportCut = !hasRoot && !hasSupport;
+  var isCong = dayLoseOrder && maxVal>=4 && maxVal>=five[dayWx]*3 && supportCut;
+  var isCold = cold>=4;
+  var imb, xi, ji, gridType='';
+  if(isCong){ gridType='从格'; imb='从格，'+maxWx+'旺成势'; xi=maxWx; ji=WX_RELATION2[maxWx]?WX_RELATION2[maxWx]['克']:''; }
+  else {
+    var imbT,xiT,jiT;
+    if(cold>=6&&warm<=1){imbT='极端寒湿格局';xiT='火、木(暖局驱寒)';jiT='金、水';}
+    else if(cold>=4&&warm<=1){imbT='中度寒湿格局';xiT='火、木(暖局驱寒)';jiT='金、水';}
+    else if(cold>=2&&warm<=1){imbT='轻度偏寒格局';xiT='火、木(微暖调候)';jiT='金、水';}
+    else if(warm>=6&&cold<=1){imbT='极端燥热格局';xiT='水、金(润燥降温)';jiT='火、土';}
+    else if(warm>=4&&cold<=1){imbT='中度燥热格局';xiT='水、金(润燥降温)';jiT='火、木';}
+    else if(warm>=2&&cold<=1){imbT='轻度偏热格局';xiT='水、金(微凉调候)';jiT='火、土';}
+    else{imbT='四季平和格局';if(strongEl.length>0&&weakEl.length>0){xiT=weakEl.join('、');jiT=strongEl.join('、');}else{xiT='均衡补充';jiT='避免过旺';}}
+    imb=imbT;xi=xiT;ji=jiT;
+  }
+  var bodyFeatures=[], emotions=[], bodyRoot='';
+  if(isCong){ bodyRoot=maxWx+'旺成势，日主'+dayWx+'从弱'; }
+  else {
+    strongEl.forEach(function(e){if(BODY_MAP2[e]&&BODY_MAP2[e].strong)bodyFeatures.push.apply(bodyFeatures,BODY_MAP2[e].strong.slice(0,2));if(EMOTION_MAP2[e])emotions.push(EMOTION_MAP2[e].strong);});
+    weakEl.forEach(function(e){if(BODY_MAP2[e]&&BODY_MAP2[e].weak)bodyFeatures.push.apply(bodyFeatures,BODY_MAP2[e].weak.slice(0,1));if(EMOTION_MAP2[e])emotions.push(EMOTION_MAP2[e].weak);});
+    if(isCold&&cold>=4)bodyFeatures.push.apply(bodyFeatures,COLD_BODY2);else if(warm>=4)bodyFeatures.push.apply(bodyFeatures,HOT_BODY2);
+  }
+  if(bodyFeatures.length===0){bodyFeatures.push('无明显偏颇，体质较好');emotions.push('情绪稳定');bodyRoot='气场流通，寒热均衡';}
+  if(!bodyRoot)bodyRoot=(strongEl.length>0?strongEl.join('')+'过旺，':'')+(weakEl.length>0?weakEl.join('')+'偏弱':'');
+  var healthAdvice='';
+  if(isCold&&weakEl.indexOf('火')>=0)healthAdvice='优先选择日照充足、火气场旺盛的小区。';
+  else if(warm>=4&&weakEl.indexOf('水')>=0)healthAdvice='优先选择近水绿植的小区。';
+  if(!healthAdvice)healthAdvice='选择配套完善的小区即可。';
+  var needDesc = isCold?'体质偏寒，需温暖日照':warm>=4?'体质偏热，需清凉通风':'寒热平衡，重点补充偏弱气场';
+  return { dateStr: y+'年'+m+'月'+d+'日'+h+'时', gender:gender||'女', four: bz.year+' '+bz.month+' '+bz.day+' '+bz.hour, dayGan: stems[2], dayWx:dayWx, fiveCount:five, imbalanceLevel:imb, xi:xi, ji:ji, bodyRoot:bodyRoot, bodyFeatures:bodyFeatures, emotions:emotions, healthAdvice:healthAdvice, needDesc:needDesc, isCold:isCold, strongEl:strongEl, weakEl:weakEl, isCong:isCong, gridType:gridType, maxWx:maxWx, cold:cold, warm:warm, coldHeatLevel:coldHeat.level, tiaoHouWeight:coldHeat.tiaoHouWeight, fuYiWeight:coldHeat.fuYiWeight };
+}
+
+function getMetroPenalty(dist) { if (dist < 500) return -1; if (dist < 1000) return -0.5; return 0; }
+function getWaterPenalty(dist) { if (dist < 500) return -1; return 0; }
+var FIERCE_HEAT_RATIO2 = 0.6;
+
+function matchScore10(bazi, wx, house, floor) {
+  if(bazi.isCong) return { score: 5, xiList: parseXiJi(bazi.xi), jiList: parseXiJi(bazi.ji), raw: '0', detail: ['从格暂用默认分'] };
+  var xiList = parseXiJi(bazi.xi); var jiList = parseXiJi(bazi.ji);
+  if (xiList.length === 0) { xiList = ['火','木']; } if (jiList.length === 0) { jiList = ['金','水']; }
+  var tiaoHou = xiList[0];
+  var tiaoHouWeight = bazi.tiaoHouWeight || 0.38; var fuYiWeight = bazi.fuYiWeight || 0.32;
+  var balWeight = Math.max(0, 1 - tiaoHouWeight - fuYiWeight);
+  var score = 0; var detail = [], fierceNote = [];
+  var coreXi = xiList.slice(0, 2);
+  coreXi.forEach(function(e) {
+    var val = wx[e] || 0;
+    if (e === '火' && house.fireType === 'fierce') { val = val * FIERCE_HEAT_RATIO2; fierceNote.push('武火暖局×0.6计入(' + (+val.toFixed(1)) + '分)，不计调候加分'); }
+    var weight = (e === tiaoHou) ? 2.0 * tiaoHouWeight : 1.0 * tiaoHouWeight;
+    score += val * weight;
+    if (val <= 0.5) { score -= 3 * tiaoHouWeight; detail.push(e + '气极度缺乏(' + val + ')，调候喜神严重不足'); }
+    else if (val <= 1.0) { score -= 2 * tiaoHouWeight; detail.push(e + '气严重缺乏(' + val + ')，调候喜神不足'); }
+    else if (val <= 1.5) { score -= 1 * tiaoHouWeight; detail.push(e + '气偏弱(' + val + ')，调候喜神略弱'); }
+    else if (val >= 5) { detail.push(e + '气旺盛(' + val + ')，调候喜神充沛'); }
+  });
+  xiList.forEach(function(e) { var val = wx[e] || 0; if (e === '火' && house.fireType === 'fierce') val = val * FIERCE_HEAT_RATIO2; score += val * fuYiWeight; });
+  jiList.forEach(function(e) { score -= (wx[e] || 0) * fuYiWeight; var jiVal = wx[e] || 0; if (jiVal >= 4) detail.push(e + '气过旺(' + jiVal + ')，忌神强盛'); else if (jiVal >= 2) detail.push(e + '气中等(' + jiVal + ')，忌神有影响'); });
+  var waterDist = house.parkDist || house.water || 1500; var waterPen = getWaterPenalty(waterDist);
+  if (waterPen < 0 && bazi.isCold && jiList.indexOf('水') >= 0) { detail.push('水系距' + waterDist + 'm，近水寒湿(' + waterPen + ')'); score += waterPen * balWeight; }
+  if (house.fireType === 'fierce') { if (house.road < 200 && house.shop >= 3) { score -= 2 * balWeight; detail.push('临主干道+大型商业，动燥火煞'); } else if (house.shop >= 2) { score -= 0.5 * balWeight; detail.push('社区底商动燥火煞轻微'); } }
+  if (house.noiseLevel === 2) { score -= 2 * balWeight; detail.push('声光煞气严重'); } else if (house.noiseLevel === 1) { score -= 0.5 * balWeight; detail.push('声光煞气轻微'); }
+  var metroDist = house.metroDist || house.subway || 1000; var metroPen = getMetroPenalty(metroDist);
+  if (metroPen < 0) { detail.push('地铁站动气煞(' + metroDist + 'm)' + metroPen + '分'); score += metroPen * balWeight; }
+  var flNum = parseInt(floor, 10) || 5; var flWx = FLOOR_WX2[flNum % 10];
+  if (flWx) { var floorStrength = 0.5; if (flNum >= 4 && flNum <= 9) floorStrength = 0.75; else if (flNum >= 10) floorStrength = 1.0; if (xiList.indexOf(flWx) >= 0) { score += floorStrength; detail.push('楼层' + flNum + '层属' + flWx + '，为喜神(+' + floorStrength + ')'); } else if (jiList.indexOf(flWx) >= 0) { score -= floorStrength; detail.push('楼层' + flNum + '层属' + flWx + '，为忌神(-' + floorStrength + ')'); } }
+  var mapped = Math.round(Math.min(10, Math.max(0, (score + 5) * 0.8)));
+  return { score: mapped, xiList: xiList, jiList: jiList, raw: score.toFixed(1), detail: fierceNote.concat(detail) };
 }
 
 userInput.addEventListener('keydown', function(e) { if (e.key === 'Enter') sendMessage(); });
