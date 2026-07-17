@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes">
+  <title>寻宝房 · 智能选房助手</title>
+  <style>
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{font-family:"PingFang SC","Microsoft Yahei",sans-serif;max-width:600px;margin:0 auto;padding:16px;background:#f0f4f8;min-height:100vh}
+    h1{text-align:center;color:#1e4b8c;margin:16px 0 4px;font-size:20px}
+    .subtitle{text-align:center;color:#64748b;font-size:12px;margin-bottom:16px}
+    .chat-box{background:#fff;border-radius:14px;padding:16px;min-height:400px;max-height:55vh;overflow-y:auto;margin-bottom:12px;border:1px solid #dbe4f0}
+    .msg{margin:8px 0;padding:10px 14px;border-radius:12px;max-width:90%;line-height:1.6;font-size:14px;word-break:break-word}
+    .msg.bot{background:#eef5ff;color:#1e293b;align-self:flex-start}
+    .msg.user{background:#2567e5;color:#fff;margin-left:auto;text-align:right}
+    .msg.error{background:#fef2f2;color:#c00;border:1px solid #fecaca}
+    .options{margin:8px 0;display:flex;flex-wrap:wrap;gap:6px}
+    .opt-btn{padding:8px 14px;background:#fff;border:1px solid #2567e5;color:#2567e5;border-radius:20px;font-size:13px;cursor:pointer;transition:0.2s}
+    .opt-btn:hover,.opt-btn.active{background:#2567e5;color:#fff}
+    .input-row{display:flex;gap:8px;margin-top:8px}
+    .input-row input{padding:12px;border:1px solid #cbd5e1;border-radius:8px;font-size:14px;flex:1}
+    .input-row button{padding:12px 20px;background:#2567e5;color:#fff;border:none;border-radius:8px;font-weight:600;cursor:pointer;white-space:nowrap}
+    .loading{color:#2567e5;font-size:13px;text-align:center;margin:8px 0}
+    .result-card{background:#f8faff;border-radius:10px;padding:12px;margin:8px 0;border:1px solid #e5eaf2}
+    .result-card .score{font-size:28px;font-weight:bold;color:#2567e5}
+    .result-card .tag{font-size:14px;color:#64748b}
+    .good{color:#10b981}.bad{color:#ef4444}.sug{color:#f59e0b}
+    .progress{font-size:11px;color:#94a3b8;margin-bottom:4px}
+    .section-title{font-weight:bold;font-size:15px;margin:12px 0 6px;padding-bottom:4px;border-bottom:2px solid #2567e5;display:inline-block}
+    .wx-bar{display:flex;align-items:center;margin:3px 0;font-size:13px}
+    .wx-bar .wx-label{width:24px;text-align:center;font-weight:bold}
+    .wx-bar .wx-fill{height:16px;border-radius:8px;margin:0 8px;transition:width 0.5s}
+    .wx-bar .wx-val{width:36px;text-align:right;font-size:12px}
+    .readable-block{background:#fffef5;border-left:3px solid #f59e0b;padding:10px 12px;margin:8px 0;border-radius:0 8px 8px 0;line-height:1.8}
+    .mode-hint{font-size:11px;color:#94a3b8;margin-top:4px;text-align:center}
+    @media(max-width:480px){body{padding:8px}.chat-box{max-height:50vh}.opt-btn{font-size:12px;padding:6px 10px}}
+  </style>
+</head>
+<body>
+<h1>🏠 寻宝房</h1>
+<p class="subtitle">智能选房助手 · 问你15个问题，帮你找到适合的房子</p>
+<div class="chat-box" id="chatBox">
+  <div class="msg bot">
+    你好！我是寻宝房助手。<br><br>
+    请告诉我：<br>
+    1. 出生年月日（公历，如 1983-01-13）<br>
+    2. 出生时间（如 5点）<br>
+    3. 性别（男/女）<br>
+    4. 想了解的小区名称
+  </div>
+  <div class="mode-hint">💡 同人换小区只需输小区名 | 换人同小区只需输新生辰+性别</div>
+</div>
+<div id="loading" class="loading" style="display:none">分析中...</div>
+<div class="input-row" id="inputArea">
+  <input id="userInput" placeholder="如：1983-01-13,5点,女,天月园" />
+  <button onclick="sendMessage()">发送</button>
+</div>
+
+<script>
+var state = 'init';
+var userInfo = {};
+var questions = [];
+var currentQ = 0;
+var answers = {};
+var lastResult = null;
+
+var chatBox = document.getElementById('chatBox');
+var userInput = document.getElementById('userInput');
+var loading = document.getElementById('loading');
+
+function addBotMsg(text) {
+  chatBox.innerHTML += '<div class="msg bot">' + text + '</div>';
+  chatBox.scrollTop = chatBox.scrollHeight;
+}
+
+function addUserMsg(text) {
+  chatBox.innerHTML += '<div class="msg user">' + text + '</div>';
+  chatBox.scrollTop = chatBox.scrollHeight;
+}
+
+function addErrorMsg(text) {
+  chatBox.innerHTML += '<div class="msg error">' + text + '</div>';
+  chatBox.scrollTop = chatBox.scrollHeight;
+}
+
+function showOptions(opts, qid) {
+  var html = '<div class="options">';
+  for (var i = 0; i < opts.length; i++) {
+    html += '<button class="opt-btn" onclick="selectOption(\'' + qid + '\',' + i + ',\'' + opts[i].replace(/'/g,"\\'") + '\')">' + opts[i] + '</button>';
+  }
+  html += '</div>';
+  addBotMsg(html);
+}
+
+function selectOption(qid, value, label) {
+  answers[qid] = value;
+  addUserMsg(label);
+  var btns = document.querySelectorAll('.opt-btn');
+  for (var i = 0; i < btns.length; i++) { btns[i].disabled = true; }
+  currentQ++;
+  askNextQuestion();
+}
+
+function askNextQuestion() {
+  if (currentQ < questions.length) {
+    var q = questions[currentQ];
+    var progress = '<span class="progress">第' + (currentQ+1) + '/' + questions.length + '问</span>';
+    addBotMsg(progress + '<br>' + q.text);
+    showOptions(q.options, q.id);
+  } else {
+    addBotMsg('全部问完了！正在帮你生成完整分析报告...');
+    doAnalyze();
+  }
+}
+
+function get15Questions() {
+  return [
+    { id: 'q01', text: '房子背后有高楼或山靠着吗？', options: ['有，紧靠着', '有一些低矮建筑', '空荡荡', '背后是深坑或陡坡'] },
+    { id: 'q02', text: '房子前面开阔吗？', options: ['很开阔', '一般', '被高楼挡住了', '紧贴着马路'] },
+    { id: 'q03', text: '周边有水系吗（河/湖/池塘）？', options: ['很近（500m内）', '有一些（1km内）', '基本没有', '有大片水域'] },
+    { id: 'q04', text: '周边有公园或大块绿地吗？', options: ['很近，大型公园', '有一些绿化', '几乎没有', '旁边就是'] },
+    { id: 'q05', text: '周边商业繁华吗？', options: ['很繁华，大型商圈', '一般，有基础配套', '比较冷清', '完全没商业'] },
+    { id: 'q06', text: '周边有医院吗？', options: ['很近，三甲医院', '有一些诊所', '较远', '没有'] },
+    { id: 'q07', text: '周边有学校吗？', options: ['很近', '有一些', '较远', '没有'] },
+    { id: 'q08', text: '房子靠近主干道吗？', options: ['紧邻主干道，很吵', '隔了一条街', '比较安静', '完全不受影响'] },
+    { id: 'q09', text: '离地铁站多远？', options: ['很近（500m内）', '步行可达（1km内）', '较远', '没有地铁'] },
+    { id: 'q10', text: '房子朝向和通透情况？', options: ['南北通透', '南向', '东南', '西南', '东向', '西向', '东北', '西北', '北向', '东西通透'] },
+    { id: 'q11', text: '房子在几层？', options: ['高层（10层以上）', '中层（4-9层）', '低层（1-3层）', '不确定'] },
+    { id: 'q12', text: '小区绿化怎么样？', options: ['很好，绿树成荫', '一般', '比较稀疏', '几乎没有绿化'] },
+    { id: 'q13', text: '小区安静吗？', options: ['很安静', '一般', '有点吵', '非常嘈杂'] },
+    { id: 'q14', text: '房子采光如何？', options: ['非常好，全天日照', '不错，半天日照', '一般，有点暗', '很差，几乎没阳光'] },
+    { id: 'q15', text: '还有其他想说的吗？', options: ['没有了', '有补充（请在输入框输入）'] }
+  ];
+}
+
+function answersToWx(answers) {
+  var wx = { '木': 3.0, '火': 3.0, '土': 3.0, '金': 3.0, '水': 3.0 };
+  if (answers.q01 === 0) wx['土'] += 3; else if (answers.q01 === 1) wx['土'] += 1; else if (answers.q01 === 3) wx['土'] -= 2;
+  if (answers.q02 === 0) wx['火'] += 3; else if (answers.q02 === 1) wx['火'] += 1; else if (answers.q02 === 2) wx['火'] -= 2;
+  if (answers.q03 === 0) wx['水'] += 3; else if (answers.q03 === 1) wx['水'] += 1; else if (answers.q03 === 2) wx['水'] -= 1; else if (answers.q03 === 3) wx['水'] += 4;
+  if (answers.q04 === 0) wx['木'] += 3; else if (answers.q04 === 1) wx['木'] += 1; else if (answers.q04 === 2) wx['木'] -= 2; else if (answers.q04 === 3) wx['木'] += 4;
+  if (answers.q05 === 0) wx['火'] += 3; else if (answers.q05 === 1) wx['火'] += 1; else if (answers.q05 === 2) wx['火'] -= 1;
+  if (answers.q06 === 0) wx['金'] += 2; else if (answers.q06 === 3) wx['金'] -= 1;
+  if (answers.q07 === 0) wx['木'] += 2; else if (answers.q07 === 3) wx['木'] -= 1;
+  if (answers.q08 === 0) wx['金'] += 3; else if (answers.q08 === 1) wx['金'] += 1; else if (answers.q08 === 2) wx['金'] -= 1;
+  if (answers.q09 === 0) wx['金'] += 2; else if (answers.q09 === 3) wx['金'] -= 1;
+  if (answers.q10 === 0) { wx['火'] += 3; wx['水'] += 1; }
+  else if (answers.q10 === 1) { wx['火'] += 4; }
+  else if (answers.q10 === 2) { wx['火'] += 2; wx['土'] += 2; }
+  else if (answers.q10 === 3) { wx['土'] += 3; wx['火'] += 1; }
+  else if (answers.q10 === 4) { wx['木'] += 3; wx['火'] += 1; }
+  else if (answers.q10 === 5) { wx['金'] += 3; }
+  else if (answers.q10 === 6) { wx['土'] += 4; }
+  else if (answers.q10 === 7) { wx['金'] += 4; }
+  else if (answers.q10 === 8) { wx['水'] += 4; }
+  else if (answers.q10 === 9) { wx['木'] += 2; wx['金'] += 2; wx['火'] += 1; }
+  if (answers.q11 === 0) { wx['火'] += 2; wx['金'] += 1; }
+  else if (answers.q11 === 1) { wx['木'] += 1; wx['土'] += 1; }
+  else if (answers.q11 === 2) { wx['水'] += 2; wx['土'] -= 1; }
+  if (answers.q12 === 0) wx['木'] += 4; else if (answers.q12 === 1) wx['木'] += 1; else if (answers.q12 === 2) wx['木'] -= 1; else if (answers.q12 === 3) wx['木'] -= 2;
+  if (answers.q13 === 0) wx['土'] += 2; else if (answers.q13 === 3) wx['土'] -= 2;
+  if (answers.q14 === 0) wx['火'] += 4; else if (answers.q14 === 1) wx['火'] += 2; else if (answers.q14 === 2) wx['火'] -= 1; else if (answers.q14 === 3) wx['火'] -= 3;
+  for (var key in wx) { if (wx[key] < 0.5) wx[key] = 0.5; if (wx[key] > 9.5) wx[key] = 9.5; }
+  return wx;
+}
+
+function getWxColor(el) {
+  var colors = { '木': '#4ade80', '火': '#f87171', '土': '#fbbf24', '金': '#f0abfc', '水': '#60a5fa' };
+  return colors[el] || '#94a3b8';
+}
+
+function parseUserInput(text) {
+  var parts = text.split(/[,，\s]+/);
+  var result = { gender: null, birthDate: null, birthShi: null, houseName: null, mode: 'full' };
+  var genderIdx = -1;
+  for (var i = 0; i < parts.length; i++) { if (parts[i] === '男' || parts[i] === '女') { genderIdx = i; result.gender = parts[i]; break; } }
+  var hasYear = false;
+  for (var k = 0; k < parts.length; k++) { if (/^\d{4}$/.test(parts[k]) && parseInt(parts[k]) >= 1900 && parseInt(parts[k]) <= 2030) { hasYear = true; break; } }
+  if (genderIdx >= 0 && hasYear) {
+    result.mode = 'full';
+    var timeStr = '', timeIdx = -1;
+    for (var t = 1; t < genderIdx; t++) { if (parts[t].indexOf('点') >= 0 || /^\d{1,2}$/.test(parts[t])) { timeStr = parts[t]; timeIdx = t; break; } }
+    if (timeStr) { var timeMatch = timeStr.match(/(\d+)/); result.birthShi = timeMatch ? parseInt(timeMatch[1]) : 0; }
+    if (timeIdx > 0) {
+      var dateParts = [];
+      for (var d = 0; d < timeIdx; d++) dateParts.push(parts[d]);
+      var dateStr = dateParts.join('-');
+      var dateSegments = dateStr.split(/[-\/年月日.]/);
+      if (dateSegments.length >= 3) {
+        var y = dateSegments[0], m = dateSegments[1], d2 = dateSegments[2];
+        if (m.length === 1) m = '0' + m; if (d2.length === 1) d2 = '0' + d2;
+        if (y.length === 2) y = (parseInt(y) > 30 ? '19' : '20') + y;
+        result.birthDate = y + '-' + m + '-' + d2;
+      }
+    }
+    result.houseName = parts.slice(genderIdx + 1).join('');
+    if (!result.houseName) result.houseName = userInfo.houseName;
+  } else if (genderIdx < 0 && !hasYear) {
+    result.mode = 'samePerson'; result.houseName = text.trim();
+    result.gender = userInfo.gender; result.birthDate = userInfo.birthDate; result.birthShi = userInfo.birthShi;
+  } else if (genderIdx >= 0 && !hasYear) {
+    result.mode = 'full'; result.houseName = userInfo.houseName;
+  }
+  return result;
+}
+
+function extractNewBirthInfo(text) {
+  var parts = text.split(/[,，\s]+/);
+  var result = { gender: null, birthDate: null, birthShi: null };
+  for (var i = 0; i < parts.length; i++) { if (parts[i] === '男' || parts[i] === '女') { result.gender = parts[i]; break; } }
+  if (!result.gender) return null;
+  var timeStr = '', timeIdx = -1;
+  for (var t = 0; t < parts.length; t++) { if (parts[t].indexOf('点') >= 0 || /^\d{1,2}$/.test(parts[t])) { timeStr = parts[t]; timeIdx = t; break; } }
+  if (!timeStr) return null;
+  var timeMatch = timeStr.match(/(\d+)/); result.birthShi = timeMatch ? parseInt(timeMatch[1]) : 0;
+  if (timeIdx > 0) {
+    var dateParts = [];
+    for (var d = 0; d < timeIdx; d++) dateParts.push(parts[d]);
+    var dateStr = dateParts.join('-');
+    var dateSegments = dateStr.split(/[-\/年月日.]/);
+    if (dateSegments.length >= 3) {
+      var y = dateSegments[0], m = dateSegments[1], d2 = dateSegments[2];
+      if (m.length === 1) m = '0' + m; if (d2.length === 1) d2 = '0' + d2;
+      if (y.length === 2) y = (parseInt(y) > 30 ? '19' : '20') + y;
+      result.birthDate = y + '-' + m + '-' + d2;
+    } else { return null; }
+  } else { return null; }
+  return result;
+}
+
+function buildReadableInterpretation(b, h, wx) {
+  var lines = [];
+  var xiList = h.xiList || []; var jiList = h.jiList || [];
+  var rawScore = parseFloat(h.rawScore || h.raw || 0);
+  var bodyText = '';
+  if (b.bodyFeatures) { var bfs = Array.isArray(b.bodyFeatures) ? b.bodyFeatures : [b.bodyFeatures]; bodyText = bfs.join('，'); }
+  var hasColdLimbs = bodyText.indexOf('冰冷') >= 0 || bodyText.indexOf('寒凉') >= 0 || bodyText.indexOf('怕冷') >= 0;
+  var hasStagnation = bodyText.indexOf('积滞') >= 0 || bodyText.indexOf('脾胃') >= 0;
+  var hasOverthink = bodyText.indexOf('思虑') >= 0 || bodyText.indexOf('固执') >= 0;
+  var hasHeadIssue = bodyText.indexOf('头晕') >= 0 || bodyText.indexOf('头部') >= 0 || bodyText.indexOf('血压') >= 0;
+  var hasWeakFire = bodyText.indexOf('缺乏热情') >= 0 || bodyText.indexOf('冷漠') >= 0;
+  var hasWeakWood = bodyText.indexOf('决断力不足') >= 0 || bodyText.indexOf('纠结') >= 0;
+  var hasLungIssue = bodyText.indexOf('呼吸道') >= 0 || bodyText.indexOf('皮肤') >= 0 || bodyText.indexOf('免疫力') >= 0;
+  var hasKidneyIssue = bodyText.indexOf('腰膝') >= 0 || bodyText.indexOf('水肿') >= 0 || bodyText.indexOf('记忆') >= 0 || bodyText.indexOf('耳鸣') >= 0;
+  var hasDryMouth = bodyText.indexOf('口干') >= 0 || bodyText.indexOf('上火') >= 0;
+  var hasInsomnia = bodyText.indexOf('失眠') >= 0 || bodyText.indexOf('多梦') >= 0;
+
+  if (xiList.length > 0) {
+    lines.push('【喜神' + xiList.join('、') + '对你的帮助】');
+    if (xiList.indexOf('火') >= 0) {
+      var fv = wx['火'] || 0;
+      if (fv >= 7) {
+        if (hasColdLimbs) lines.push('火气非常充沛，能大幅改善手脚冰冷、怕冷的状况，身体会明显暖和起来。');
+        if (hasStagnation) lines.push('火能暖土，强力运化，脾胃积滞会显著改善，消化变得顺畅。');
+        if (hasWeakFire) lines.push('心火充沛，你会感到充满热情和活力。');
+        if (hasOverthink) lines.push('火生土，充沛火气让你心里非常踏实，思虑过度会大幅减少。');
+      } else if (fv >= 5) {
+        if (hasColdLimbs) lines.push('火气充沛，能有效改善手脚冰冷、怕冷的状况，身体会暖和起来。');
+        if (hasStagnation) lines.push('火能暖土，帮助运化，改善脾胃积滞，消化会变得更顺畅。');
+        if (hasWeakFire) lines.push('心火得补，你会感到比以前更有热情和活力。');
+        if (hasOverthink) lines.push('火生土，适度火气能让你心里更踏实，减少思虑过度。');
+      } else if (fv >= 3) {
+        if (hasColdLimbs) lines.push('火气适中，能提供基本温暖。要彻底改善怕冷，还需更多日照配合。');
+      } else {
+        if (hasColdLimbs) lines.push('火气偏弱，手脚冰冷、怕冷的问题可能得不到足够改善，建议选朝南、采光好的户型。');
+      }
+    }
+    if (xiList.indexOf('木') >= 0) {
+      var wv = wx['木'] || 0;
+      if (wv >= 7) {
+        if (hasWeakWood) lines.push('肝气充沛，决断力不足、容易反复纠结的状况会彻底改善，做事非常果断。');
+        if (hasStagnation) lines.push('木能强力疏土，脾胃积滞会明显化解，身体会非常轻松。');
+        if (hasHeadIssue) lines.push('木气非常旺盛，气血运行很顺畅，对头晕头痛有显著缓解作用。');
+      } else if (wv >= 5) {
+        if (hasWeakWood) lines.push('肝气得补，决断力不足、容易反复纠结的状况会明显改善，做事更果断。');
+        if (hasStagnation) lines.push('木能疏土，帮助化解脾胃积滞，身体会感觉更轻松。');
+        if (hasHeadIssue) lines.push('木气旺盛能疏通淤堵，让气血运行顺畅，对头晕头痛有缓解作用。');
+      } else if (wv >= 3) {
+        if (hasWeakWood) lines.push('木气适中，决断力有一定提升，情绪较平稳。');
+      } else {
+        if (hasWeakWood) lines.push('木气偏弱，决断力不足、容易纠结的问题可能得不到明显改善，建议选绿化好的小区。');
+      }
+    }
+    if (xiList.indexOf('土') >= 0 && (wx['土'] || 0) >= 5) lines.push('土气充足，让你感到踏实稳重，心神安宁。');
+    if (xiList.indexOf('金') >= 0 && (wx['金'] || 0) >= 5 && hasLungIssue) lines.push('金气充沛，对呼吸道和皮肤有养护作用。');
+    if (xiList.indexOf('水') >= 0 && (wx['水'] || 0) >= 5 && hasKidneyIssue) lines.push('水气得补，对腰膝酸软、记忆力减退有改善作用。');
+  }
+
+  if (jiList.length > 0) {
+    lines.push(''); lines.push('【忌神' + jiList.join('、') + '需要注意】');
+    if (jiList.indexOf('水') >= 0) {
+      var wv2 = wx['水'] || 0;
+      if (wv2 >= 7 && b.isCold) {
+        lines.push('水气非常旺，会严重加重体内的寒气，手脚冰冷、怕冷的症状会很明显。');
+        if (hasStagnation) lines.push('水势过大，脾胃运化会受到严重影响，消化会明显变差。');
+        if (hasKidneyIssue) lines.push('水过旺严重伤肾，腰膝酸软可能明显加重。');
+      } else if (wv2 >= 5 && b.isCold) {
+        lines.push('水气过旺，会加重体内的寒气，手脚冰冷、怕冷的症状可能更明显。');
+        if (hasStagnation) lines.push('水多土稀，脾胃运化会受影响，消化可能变差。');
+        if (hasKidneyIssue) lines.push('水过旺反而伤肾，腰膝酸软可能加重。');
+      } else if (wv2 >= 3 && b.isCold) {
+        lines.push('水气中等，对怕冷的体质有一定影响但不严重，尽量避免近水系房源即可。');
+      }
+    }
+    if (jiList.indexOf('金') >= 0) {
+      var mv = wx['金'] || 0;
+      if (mv >= 7) {
+        lines.push('金气非常旺，严重生水加重寒气，同时强力克木，木气的疏通能力被大幅削弱。');
+        if (hasHeadIssue) lines.push('金气过旺，木气被严重压制，头晕头痛会明显加重。');
+        if (hasWeakWood) lines.push('金克木严重影响决断力，你会更容易反复纠结。');
+      } else if (mv >= 5) {
+        lines.push('金气过旺会带来两个问题：一是金生水，间接加重寒气；二是金克木，削弱木气的疏通能力。');
+        if (hasHeadIssue) lines.push('金气过旺时，木气被压制，头晕头痛可能加重。');
+        if (hasWeakWood) lines.push('金克木会进一步影响决断力，让你更容易反复纠结。');
+      }
+    }
+    if (jiList.indexOf('火') >= 0 && (wx['火'] || 0) >= 5) {
+      if (hasInsomnia) lines.push('火气过旺容易心烦失眠、多梦易醒。');
+      else if (hasDryMouth) lines.push('火气过旺会加重口干上火。');
+      else lines.push('火气过旺容易心烦气躁、情绪不稳。');
+    }
+    if (jiList.indexOf('土') >= 0 && (wx['土'] || 0) >= 5 && hasStagnation) lines.push('土气过旺会加重脾胃积滞，身体沉重感更明显。');
+    if (jiList.indexOf('木') >= 0 && (wx['木'] || 0) >= 5) lines.push('木气过旺可能导致肝火偏旺，容易急躁发怒、头部胀痛。');
+  }
+
+  var detailText = '';
+  if (h.matchDetail) detailText = h.matchDetail.join('；');
+  if (detailText.indexOf('煞') >= 0) {
+    lines.push(''); lines.push('【煞气影响】');
+    if (detailText.indexOf('声光煞') >= 0) lines.push('小区存在声光煞气——临街噪音和强光会持续消耗精气神，容易导致心神不宁、入睡困难。');
+    if (detailText.indexOf('动气煞') >= 0) lines.push('地铁动气煞带来低频震动，干扰睡眠深度，容易多梦易醒、白天精神不振。');
+    if (detailText.indexOf('火煞') >= 0) lines.push('燥烈火煞扰动心火，让人烦躁不安，这种虚火不补身反而耗气。');
+  }
+
+  lines.push(''); lines.push('【日常居住体验】');
+  if (rawScore >= 10) lines.push('住在这里，喜神气场非常充沛，对你的体质改善效果显著，居住体验极佳。');
+  else if (rawScore >= 7) lines.push('住在这里，喜神气场充沛，对你的体质改善很有帮助，居住体验会很舒适。');
+  else if (rawScore >= 4) lines.push('整体居住体验不错，身体会比较舒适，个别不适可通过楼层和朝向微调。');
+  else if (rawScore >= 0) lines.push('居住体验尚可，存在一些不太舒服的地方，建议实地感受采光、通风和噪音。');
+  else lines.push('气场不太匹配你的体质，长期居住可能让身体不适，短期过渡尚可，不建议长住。');
+  return lines;
+}
+
+function showResult(data) {
+  var h = data.houses[0]; var b = data.bazi; var wx = h.wx || {};
+  var rawScore = parseFloat(h.rawScore || h.raw || 0);
+  var tagText = rawScore >= 10 ? '非常适配' : rawScore >= 7 ? '高度适配' : rawScore >= 4 ? '基本适配' : rawScore >= 0 ? '轻微不适' : '偏差较大';
+  var tipText = rawScore >= 10 ? '居住体验极佳。' : rawScore >= 7 ? '居住体验很好。' : rawScore >= 4 ? '居住体感较好。' : rawScore >= 0 ? '建议实地感受。' : '不建议长期自住。';
+
+  var html = '<div class="result-card">';
+  html += '<div style="text-align:center;margin-bottom:12px;">';
+  html += '<div style="font-size:16px;font-weight:bold;">🏠 ' + userInfo.houseName + ' · 完整分析报告</div>';
+  html += '<div style="margin:8px 0;"><span class="score">' + rawScore.toFixed(1) + '</span><span style="font-size:14px;"> 分</span></div>';
+  html += '<span class="tag" style="font-size:14px;">' + tagText + ' · ' + tipText + '</span>';
+  html += '</div>';
+
+  if (b) {
+    html += '<div class="section-title">一、命主命理文化格局</div>';
+    html += '<div style="margin:6px 0;padding:8px;background:#fff;border-radius:8px;">';
+    html += '出生：<b>' + (b.dateStr || '') + '</b> | ' + (b.gender || '') + '命<br>';
+    html += '四柱：' + (b.four || '') + '<br>'; html += '格局判定：<b>' + (b.imbalanceLevel || '') + '</b><br>';
+    html += '喜用神：<b class="good">' + (b.xi || '') + '</b> | 忌神：<b class="bad">' + (b.ji || '') + '</b>';
+    html += '</div>';
+    html += '<div class="section-title">二、体质分析</div>';
+    html += '<div style="margin:6px 0;padding:8px;background:#fff;border-radius:8px;">';
+    html += '体质根源：<b>' + (b.bodyRoot || '') + '</b><br>';
+    if (b.bodyFeatures) { html += '身体表现：<br>'; var bfs = Array.isArray(b.bodyFeatures) ? b.bodyFeatures : [b.bodyFeatures]; for (var bf = 0; bf < bfs.length; bf++) html += '  · ' + bfs[bf] + '<br>'; }
+    if (b.emotions) html += '情绪倾向：' + (Array.isArray(b.emotions) ? b.emotions.join('、') : b.emotions) + '<br>';
+    if (b.healthAdvice) html += '<span class="sug">💡 ' + b.healthAdvice + '</span><br>';
+    if (b.needDesc) html += '居住需求：<b>' + b.needDesc + '</b><br>';
+    html += '</div>';
+  }
+
+  html += '<div class="section-title">三、周边环境气场分布</div>';
+  html += '<div style="margin:6px 0;padding:8px;background:#fff;border-radius:8px;">';
+  var wxOrder = ['木', '火', '土', '金', '水'];
+  for (var wi = 0; wi < wxOrder.length; wi++) {
+    var el = wxOrder[wi]; var val = wx[el] || 0; var pct = Math.round(val / 10 * 100); var color = getWxColor(el);
+    html += '<div class="wx-bar"><span class="wx-label">' + el + '</span><div class="wx-fill" style="width:' + pct + '%;background:' + color + ';"></div><span class="wx-val">' + val.toFixed(1) + '</span></div>';
+  }
+  html += '<div style="font-size:11px;color:#94a3b8;margin-top:4px;">分值范围0.5~9.5，3.0为基准线</div></div>';
+
+  html += '<div class="section-title">四、通俗解读</div>';
+  var readableLines = buildReadableInterpretation(b, h, wx);
+  html += '<div class="readable-block">';
+  for (var rl = 0; rl < readableLines.length; rl++) html += readableLines[rl] + '<br>';
+  html += '</div>';
+
+  html += '<div class="section-title">五、气场匹配详情（技术分）</div>';
+  html += '<div style="margin:6px 0;padding:8px;background:#fff;border-radius:8px;font-size:12px;color:#64748b;">';
+  if (h.matchDetail && h.matchDetail.length > 0) {
+    for (var di = 0; di < h.matchDetail.length; di++) {
+      var dt = h.matchDetail[di]; var icon = '· ';
+      if (dt.indexOf('极度') >= 0 || dt.indexOf('严重') >= 0) icon = '❌ ';
+      else if (dt.indexOf('不足') >= 0 || dt.indexOf('偏弱') >= 0 || dt.indexOf('缺乏') >= 0) icon = '⚠️ ';
+      else if (dt.indexOf('旺盛') >= 0 || dt.indexOf('充沛') >= 0) icon = '✅ ';
+      html += icon + dt + '<br>';
+    }
+  }
+  html += '</div>';
+
+  html += '<div class="section-title">六、喜忌神分值</div>';
+  html += '<div style="margin:6px 0;padding:8px;background:#fff;border-radius:8px;">';
+  if (h.xiList && h.xiList.length > 0) {
+    html += '<b class="good">✅ 喜神（利于你）</b><br>';
+    for (var xi = 0; xi < h.xiList.length; xi++) {
+      var xiEl = h.xiList[xi], xiVal = wx[xiEl] || 0;
+      html += '· ' + xiEl + '气：' + xiVal.toFixed(1) + '分（' + (xiVal >= 7 ? '非常充沛 ✓' : xiVal >= 5 ? '充沛 ✓' : xiVal >= 3 ? '适中' : '不足 ⚠') + '）<br>';
+    }
+  }
+  if (h.jiList && h.jiList.length > 0) {
+    html += '<b class="bad">⚠️ 忌神（需注意）</b><br>';
+    for (var ji = 0; ji < h.jiList.length; ji++) {
+      var jiEl = h.jiList[ji], jiVal = wx[jiEl] || 0;
+      html += '· ' + jiEl + '气：' + jiVal.toFixed(1) + '分（' + (jiVal >= 7 ? '非常旺 ✗' : jiVal >= 5 ? '过旺 ✗' : jiVal >= 3 ? '中等' : '较弱 ✓') + '）<br>';
+    }
+  }
+  html += '</div>';
+
+  html += '<div class="section-title">七、综合判断</div>';
+  html += '<div style="margin:6px 0;padding:8px;background:#fff;border-radius:8px;">';
+  if (rawScore >= 10) html += '✅ <b>极佳适配</b>——气场与命主高度契合。<br>喜神气场非常充沛，忌神被有效抑制，长期自住对身心健康非常有利。<br>';
+  else if (rawScore >= 7) html += '✅ <b>高度适配</b>——气场与命主高度契合。<br>喜神气场充沛，忌神被有效抑制，长期自住有利于身心健康。<br>';
+  else if (rawScore >= 4) html += '👍 <b>基本适配</b>——大部分要素对命主有利。<br>居住体验舒适，可放心选择。个别方面可微调优化。<br>';
+  else if (rawScore >= 0) html += '⚡ <b>轻微不适</b>——存在一些不利因素。<br>建议实地感受后决定，可通过楼层、朝向、室内布局微调改善。<br>';
+  else html += '⚠️ <b>偏差较大</b>——存在明显偏差。<br>喜神气场不足，忌神偏旺，长期居住可能影响健康和情绪，不建议作为首选。<br>';
+  html += '</div>';
+
+  html += '<div class="section-title">八、优化建议</div>';
+  html += '<div style="margin:6px 0;padding:8px;background:#fff;border-radius:8px;">';
+  if (rawScore < 4) {
+    html += '· 优先选择<b>高楼层</b>（10层以上），避开低层湿气<br>';
+    html += '· 选择<b>朝南或东南</b>户型，增加日照和火气<br>';
+    html += '· 多开窗通风，保持室内干燥明亮<br>';
+    html += '· 可在室内摆放红色/暖色调装饰，增强火气场<br>';
+  }
+  if (b && b.needDesc && b.needDesc.indexOf('寒') >= 0) {
+    html += '· 体质偏寒，<b>避免近水系、背阴面</b>房源<br>';
+    html += '· 优先选择日照充足、周边商业繁华（火气旺）的小区<br>';
+  }
+  html += '· 实地看房时注意感受采光、通风和整体气场<br>';
+  html += '</div>';
+
+  html += '<div style="font-size:11px;color:#94a3b8;margin-top:8px;text-align:center;">以上分析基于传统命理气场文化，仅供参考。最终决策请结合实地看房体验。</div>';
+  html += '</div>';
+  html += '💬 输入 <b>新小区名</b> 换房 | 输入 <b>出生日期,时间,性别</b> 换人 | 输入完整信息全新分析';
+  addBotMsg(html);
+  lastResult = data;
+}
+
+async function sendMessage() {
+  var text = userInput.value.trim();
+  if (!text) return;
+  userInput.value = ''; addUserMsg(text);
+
+  if (state === 'result') {
+    var parsed = parseUserInput(text);
+    if (parsed.mode === 'samePerson' && parsed.houseName) {
+      addBotMsg('好的，帮你分析新小区 <b>' + parsed.houseName + '</b>，生辰信息不变~');
+      userInfo.houseName = parsed.houseName; questions = get15Questions(); state = 'qa'; currentQ = 0; answers = {}; askNextQuestion(); return;
+    }
+    if (parsed.mode === 'full' && parsed.birthDate && parsed.gender) {
+      var newInfo = extractNewBirthInfo(text);
+      if (newInfo && newInfo.birthDate && newInfo.gender) {
+        var newHouse = parsed.houseName || userInfo.houseName;
+        addBotMsg('好的，帮你重新分析~');
+        userInfo.birthDate = newInfo.birthDate; userInfo.birthShi = newInfo.birthShi; userInfo.gender = newInfo.gender; userInfo.houseName = newHouse;
+        questions = get15Questions(); state = 'qa'; currentQ = 0; answers = {}; askNextQuestion(); return;
+      }
+    }
+    addBotMsg('输入 <b>新小区名</b> 换房 | 输入 <b>出生日期,时间,性别</b> 换人 | 输入完整信息全新分析');
+    return;
+  }
+
+  if (state === 'init') {
+    var parts = text.split(/[,，\s]+/); var genderIdx = -1;
+    for (var i = 0; i < parts.length; i++) { if (parts[i] === '男' || parts[i] === '女') { genderIdx = i; break; } }
+    if (genderIdx === -1) { addBotMsg('请告诉我你的性别（男/女）<br>格式示例：<b>1983-01-13,5点,女,天月园</b><br>（请使用<u>公历生日</u>）'); return; }
+    userInfo.gender = parts[genderIdx]; userInfo.houseName = parts.slice(genderIdx + 1).join('');
+    var timeStr = '', timeIdx = -1;
+    for (var j = 1; j < genderIdx; j++) { if (parts[j].indexOf('点') >= 0 || /^\d+$/.test(parts[j])) { timeStr = parts[j]; timeIdx = j; break; } }
+    if (!timeStr) { addBotMsg('请告诉我出生时间（如：5点、6点左右）<br>格式示例：<b>1983-01-13,5点,女,天月园</b>（请使用<u>公历生日</u>）'); return; }
+    var timeMatch = timeStr.match(/(\d+)/); userInfo.birthShi = timeMatch ? parseInt(timeMatch[1]) : 0;
+    var dateParts = [];
+    for (var k = 0; k < timeIdx; k++) dateParts.push(parts[k]);
+    var dateStr = dateParts.join('-'); var dateSegments = dateStr.split(/[-\/年月日.]/);
+    if (dateSegments.length >= 3) {
+      var y = dateSegments[0], m = dateSegments[1], d = dateSegments[2];
+      if (m.length === 1) m = '0' + m; if (d.length === 1) d = '0' + d;
+      if (y.length === 2) y = (parseInt(y) > 30 ? '19' : '20') + y;
+      userInfo.birthDate = y + '-' + m + '-' + d;
+    } else { addBotMsg('出生日期格式不对，请用 <b>年-月-日</b> 格式（公历）<br>如：1983-01-13、2002-1-13'); return; }
+    if (!userInfo.birthDate || !userInfo.houseName) { addBotMsg('请按格式输入：<b>出生日期,出生时间,性别,小区名</b><br>如：1983-01-13,5点,女,天月园<br>（请使用<u>公历生日</u>）'); return; }
+    addBotMsg('好的，我先记下了。接下来问你几个关于<b>' + userInfo.houseName + '</b>的问题，只需点击选项即可。');
+    questions = get15Questions(); state = 'qa'; currentQ = 0; answers = {}; askNextQuestion();
+  }
+}
+
+async function doAnalyze() {
+  loading.style.display = 'block';
+  try {
+    var wx = answersToWx(answers);
+    var resp = await fetch('/api/analyze', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ birthDate: userInfo.birthDate, birthShi: userInfo.birthShi, gender: userInfo.gender, houses: [{ name: userInfo.houseName }], wx: wx, answers: answers })
+    });
+    var data = await resp.json();
+    if (!data.success) { addErrorMsg('分析失败：' + (data.message || data.error || '未知错误')); loading.style.display = 'none'; return; }
+    state = 'result'; showResult(data);
+  } catch (e) { addErrorMsg('网络错误：' + e.message); }
+  loading.style.display = 'none';
+}
+
+userInput.addEventListener('keydown', function(e) { if (e.key === 'Enter') sendMessage(); });
+</script>
+</body>
+</html>
